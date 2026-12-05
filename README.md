@@ -118,6 +118,15 @@ pytest                               # 32 tests
 streamlit run app/streamlit_app.py
 ```
 
+### With Docker
+
+The image serves the app from the committed model, so no data download or training is needed:
+
+```bash
+docker build -t credit-risk-scorer .
+docker run -p 8501:8501 credit-risk-scorer   # http://localhost:8501
+```
+
 ## Data
 
 [Default of Credit Card Clients](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients), UCI Machine Learning Repository (CC BY 4.0). Yeh, I. C., & Lien, C. H. (2009). *The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients.* Expert Systems with Applications, 36(2), 2473–2480.
