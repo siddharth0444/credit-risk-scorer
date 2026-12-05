@@ -23,3 +23,20 @@ jobs:
       - name: Test
         # Unit tests use synthetic data; app tests use the committed model.
         run: pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t credit-risk-scorer .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name app -p 8501:8501 credit-risk-scorer
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:8501/_stcore/health && exit 0
+            sleep 1
+          done
+          docker logs app
+          exit 1
+
