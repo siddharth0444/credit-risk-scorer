@@ -50,6 +50,7 @@ Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what make
 
 <p align="center">
   <img src="reports/figures/07_importance.png" alt="Grouped permutation importance" width="70%" />
+  <img src="reports/figures/08_reasons_low.png" alt="Reason codes for a low-risk customer" width="70%" />
   <img src="reports/figures/10_reasons_very.png" alt="Reason codes for a high-risk customer" width="70%" />
 </p>
 
