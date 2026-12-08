@@ -86,6 +86,27 @@ streamlit run app/streamlit_app.py
 - **One-month horizon** only.
 - **Explanations** replace one group of inputs at a time, so they can't capture every interaction. SHAP values would be the natural next step.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph P["Training pipeline"]
+        direction LR
+        A[("UCI credit card<br/>dataset · 30k customers")] --> B["Load and validate<br/>80/20 stratified split"]
+        B --> C["5-fold CV comparison<br/>baseline · logistic reg · gradient boosting"]
+        C --> D["Random search tuning<br/>on log loss"]
+        D --> E["Cost-based threshold<br/>from out-of-fold predictions"]
+        E --> F["Final fit and one-time<br/>test-set evaluation"]
+    end
+    subgraph O["Outputs and app"]
+        direction LR
+        G["Explainability<br/>importance + reason codes"] --> I[("Model artifact<br/>+ metadata + tables")]
+        H["Fairness audit<br/>sex · age · education · marital"] --> I
+        I --> J["Streamlit app<br/>score · decision policy · model card"]
+    end
+    P --> O
+```
+
 ## Project structure
 
 ```text
