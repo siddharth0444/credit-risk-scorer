@@ -1,0 +1,29 @@
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#0b1d26"
+backgroundColor = "#f0f4f4"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0b1d26"
+borderColor = "#d3dcdd"
+linkColor = "#1079b8"
+font = "Archivo, sans-serif"
+headingFont = "Archivo, sans-serif"
+baseRadius = "0.5rem"
+paddingTop = "0.5rem"
+paddingBottom = "0rem"
+showWidgetBorder = true
+
+[[theme.fontFaces]]
+family = "Archivo"
+url = "app/static/archivo-latin.woff2"
+weight = "100 900"
+style = "normal"
