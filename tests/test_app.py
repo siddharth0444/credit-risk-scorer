@@ -1,5 +1,8 @@
-"""The Streamlit app starts, scores the default example and reacts to the policy sliders."""
+"""The Streamlit app starts, scores the example customers and reacts to its controls."""
 
+import json
+
+import pandas as pd
 import pytest
 
 from credit_risk import config
@@ -14,17 +17,47 @@ def run_app():
     return AppTest.from_file(str(APP), default_timeout=60).run()
 
 
-def test_app_renders_a_score_without_errors():
-    at = run_app()
+def shown(at, component: str) -> dict:
+    """The numbers sent to one of the app's custom components."""
     assert not at.exception
-    labels = [m.label for m in at.metric]
-    assert "Probability of default" in labels and "Risk band" in labels
+    protos = [e.proto for e in at.get("bidi_component")]
+    return json.loads(next(p.json for p in protos if p.component_name == component))
 
 
-def test_raising_cost_of_missed_default_lowers_threshold():
+def test_every_example_customer_gets_its_saved_score():
+    examples = pd.read_csv(config.TABLES_DIR / "example_customers.csv")
     at = run_app()
-    before = at.sidebar.metric[0].value  # "Flag customers above"
-    at.sidebar.slider[0].set_value(20.0).run()
-    assert not at.exception
-    after = at.sidebar.metric[0].value
-    assert float(after.rstrip("%")) < float(before.rstrip("%"))
+    picker = at.segmented_control(key="customer")
+    for option, saved in zip(picker.options, examples.itertuples(), strict=True):
+        at.segmented_control(key="customer").set_value(option).run()
+        card = shown(at, "scorecard")
+        assert card["customer"] == f"Customer {saved.ID}"
+        assert card["probability"] == pytest.approx(saved.probability, abs=1e-6)
+        assert f"{card['band']} risk" == saved.label
+        assert card["flagged"] == (card["probability"] >= card["threshold"])
+
+
+def test_changing_the_credit_limit_changes_the_score():
+    at = run_app()
+    before = shown(at, "scorecard")
+    at.number_input[0].set_value(500_000).run()
+    after = shown(at, "scorecard")
+    assert after["limit"] == 500_000
+    assert after["customer"] == f"{before['customer']}, edited"
+    assert after["probability"] != before["probability"]
+
+
+def test_the_default_policy_matches_the_published_results():
+    meta = json.loads(config.METADATA_PATH.read_text())
+    policy = shown(run_app(), "crowd")
+    assert policy["threshold"] == meta["decision"]["threshold"]
+    assert policy["recall"] == pytest.approx(meta["test_decision"]["recall"], abs=1e-3)
+    assert len(policy["people"]) == meta["data"]["test_rows"]
+
+
+def test_raising_cost_of_missed_default_lowers_the_line_everywhere():
+    at = run_app()
+    before = shown(at, "crowd")["threshold"]
+    at.slider(key="cost_missed").set_value(20.0).run()
+    assert shown(at, "crowd")["threshold"] < before
+    assert shown(at, "scorecard")["threshold"] == shown(at, "crowd")["threshold"]
