@@ -3,12 +3,16 @@
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-32%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-35%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)
 
 **Predicts which credit card customers will miss next month's payment, explains each prediction, and turns it into a decision based on what each kind of mistake costs.**
 
-[![Open the live app](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://credit-risk-scorer-h3p79hjdzkyvnondvpcp95.streamlit.app/) **Live demo:** score a customer, see the reasons, and change the cost of each mistake to watch the decision policy adapt.
+<p align="center">
+  <a href="https://credit-risk-scorer-h3p79hjdzkyvnondvpcp95.streamlit.app/"><img src="docs/demo.gif" alt="The app: pick a customer to see their risk on a credit card whose engraving breaks where payments were late, then change the cost of each mistake and watch the decision line move across 6,000 test customers" width="100%" /></a>
+</p>
+
+[![Open the live app](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://credit-risk-scorer-h3p79hjdzkyvnondvpcp95.streamlit.app/) **Try it live:** score a customer, see the reasons, and change the cost of each mistake to watch the decision line move. It runs on free hosting, so if it says it is asleep, click the button and give it a minute.
 
 Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what makes a credit model usable in practice: probabilities that can be trusted, a decision threshold set by business cost instead of accuracy, reasons for every score, and an audit of how decisions differ across demographic groups.
 
@@ -33,7 +37,7 @@ Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what make
 3. **Demographics are excluded and then audited.** Sex, age, education and marital status are not model inputs. Including them improved ROC-AUC by only 0.002. They are kept solely to audit decisions (see below).
 4. **Every score comes with reasons**, in terms a credit officer would use ("latest repayment status raises the risk by 43 points").
 5. **The data's quirks are investigated.** Undocumented repayment codes (−2, 0) are decoded from the balances, a column-naming gap (`PAY_0`, `PAY_2`, ...) is fixed, and an inconsistency in how "1 month late" was recorded is documented.
-6. **Engineered, tested, reproducible.** One training command, 32 tests (including the app), CI, pinned dependencies, and a test set used exactly once.
+6. **Engineered, tested, reproducible.** One training command, 35 tests (including the app), CI, pinned dependencies, and a test set used exactly once.
 
 ## Model development
 
@@ -75,9 +79,11 @@ Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what make
 streamlit run app/streamlit_app.py
 ```
 
-- **Score a customer:** start from a real test-set customer, edit their limit, repayment status, balances and payments, and see the probability, risk band, decision and reasons update live.
-- **Decision policy at work:** change the cost of each mistake in the sidebar and see the threshold, flag rate, defaulters caught and total cost on the 6,000 test customers.
-- **About the model:** metrics, inputs, fairness summary and limitations.
+- **Score a customer.** Pick a real test-set customer and see the risk, the decision and where they sit among 6,000 others. Edit any month and the score updates. The card's engraving is drawn from their six months of repayments: a late month tears its part of the pattern.
+- **Move the decision line.** Every test customer is a dot, sorted by predicted risk. Change what each mistake costs and the line moves to the cheapest threshold. Point anywhere on the chart to see what a different line would do.
+- **Check the evidence.** Calibration, the model comparison and the fairness audit, on the same page.
+
+The two animated pieces are custom Streamlit components in plain JavaScript (`app/components/`). They receive finished numbers from Python and only draw them, so every figure on the page comes from the same tested code as the results above.
 
 ## Limitations
 
@@ -102,7 +108,7 @@ flowchart TB
         direction LR
         G["Explainability<br/>importance + reason codes"] --> I[("Model artifact<br/>+ metadata + tables")]
         H["Fairness audit<br/>sex · age · education · marital"] --> I
-        I --> J["Streamlit app<br/>score · decision policy · model card"]
+        I --> J["Streamlit app<br/>score · decision policy · evidence"]
     end
     P --> O
 ```
@@ -119,11 +125,14 @@ src/credit_risk/
   explain.py       grouped permutation importance, reason codes
   fairness.py      per-group audit
   train.py         end-to-end pipeline: python -m credit_risk.train
-app/               Streamlit app
+app/
+  streamlit_app.py page layout and data
+  components/      scorecard (card and verdict) and crowd (6,000 dots), in HTML, CSS and JS
+  styles.css       page styles; colours and font are set in .streamlit/config.toml
 notebooks/         01 data understanding · 02 model evaluation · 03 explainability & fairness
 models/            trained model + metadata (hyperparameters, metrics, threshold, versions)
 reports/           figures and result tables
-tests/             32 tests: data, features, metrics, explanations, fairness, pipeline, app
+tests/             35 tests: data, features, metrics, explanations, fairness, pipeline, app
 ```
 
 ## Run it yourself
@@ -136,7 +145,7 @@ pip install -r requirements-dev.txt && pip install -e .
 
 python scripts/download_data.py      # 30,000 rows from UCI, no account needed
 python -m credit_risk.train          # ~1.5 minutes; writes models/ and reports/tables/
-pytest                               # 32 tests
+pytest                               # 35 tests
 streamlit run app/streamlit_app.py
 ```
 
