@@ -1,0 +1,19 @@
+<div class="crowd">
+  <dl class="outcomes">
+    <div class="lead"><dt></dt><dd data-key="saving"></dd></div>
+    <div><dt>of defaulters caught</dt><dd data-key="recall"></dd></div>
+    <div><dt>of customers flagged</dt><dd data-key="flagged"></dd></div>
+    <div><dt>of flags are right</dt><dd data-key="precision"></dd></div>
+  </dl>
+  <ul class="legend">
+    <li class="bad">Went on to default</li>
+    <li class="good">Paid on time</li>
+    <li class="dim">Faded: not flagged</li>
+  </ul>
+  <div class="plot" tabindex="0" role="application"
+       aria-label="Move left and right to try a different flagging line">
+    <canvas class="dots" aria-hidden="true"></canvas>
+    <svg class="over"></svg>
+    <div class="tip" role="status" hidden></div>
+  </div>
+</div>
