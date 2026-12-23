@@ -42,6 +42,22 @@ def test_typical_customer_has_no_contributions():
     assert reason_codes(LatenessOnlyModel(), typical, reference)["contribution"].abs().max() == 0
 
 
+def test_reason_codes_match_rescoring_one_group_at_a_time():
+    class SumModel:
+        def predict_proba(self, X):
+            p = X[config.BEHAVIOUR].to_numpy(dtype=float).sum(axis=1) / 1e7
+            return np.column_stack([1 - p, p])
+
+    X, y = customers()
+    reference = reference_profile(X, y)
+    customer = X.iloc[[7]]
+    reasons = reason_codes(SumModel(), customer, reference).set_index("factor")["contribution"]
+    p = SumModel().predict_proba(customer)[0, 1]
+    for name, cols in config.FEATURE_GROUPS.items():
+        typical = customer.astype(float).assign(**reference[cols])
+        assert reasons[name] == pytest.approx(p - SumModel().predict_proba(typical)[0, 1])
+
+
 def test_reason_codes_require_one_customer():
     X, y = customers()
     with pytest.raises(ValueError):

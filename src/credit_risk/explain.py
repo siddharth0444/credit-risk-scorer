@@ -51,13 +51,11 @@ def reason_codes(model, customer: pd.DataFrame, reference: pd.Series,
     """
     if len(customer) != 1:
         raise ValueError("Pass exactly one customer.")
-    p = model.predict_proba(customer)[0, 1]
-    rows = []
-    for name, cols in groups.items():
-        counterfactual = customer.copy()
-        counterfactual[cols] = reference[cols].to_numpy()
-        p_typical = model.predict_proba(counterfactual)[0, 1]
-        rows.append({"factor": name, "contribution": p - p_typical})
-    out = pd.DataFrame(rows)
+    # Row 0 is the customer; row i + 1 has group i set to typical. One batch, one model call.
+    batch = pd.concat([customer] * (len(groups) + 1), ignore_index=True).astype(float)
+    for i, cols in enumerate(groups.values(), start=1):
+        batch.loc[i, cols] = reference[cols].to_numpy(dtype=float)
+    p, *p_typical = model.predict_proba(batch)[:, 1]
+    out = pd.DataFrame({"factor": list(groups), "contribution": p - np.array(p_typical)})
     return out.reindex(out["contribution"].abs().sort_values(ascending=False).index) \
               .reset_index(drop=True).assign(probability=p)
