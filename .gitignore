@@ -16,3 +16,6 @@ data/raw/*
 # OS / editor
 .DS_Store
 .vscode/
+
+# Built by scripts/build_site.py
+_site/

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Risk Scorer by Siddharth Rajak</title>
+<meta name="description" content="Will this customer miss next month’s payment? A machine learning model gives the odds, the reasons and a decision, live in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Will this customer miss next month’s payment?">
+<meta property="og:description" content="A credit risk model by Siddharth Rajak that gives the odds, the reasons and a decision, live in your browser.">
+<meta property="og:url" content="https://siddharth0444.github.io/credit-risk-scorer/">
+<meta property="og:image" content="https://siddharth0444.github.io/credit-risk-scorer/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f0f4f4">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <strong>Credit Risk Scorer</strong>
+    <nav aria-label="Author and code">
+      <a href="https://github.com/siddharth0444/credit-risk-scorer">Code</a>
+      <a href="https://www.linkedin.com/in/siddharthrajak">Siddharth Rajak</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="opening">
+      <h1>Will this customer miss next month’s payment?</h1>
+      <p>A machine learning model gives the odds, the reasons and a decision. On 6,000 customers it
+        had never seen, its decisions cost 27% less than the best rule without a model.</p>
+    </div>
+    <p class="failed" id="failed" role="alert" hidden>The model could not be loaded. Check your
+      connection and refresh the page.</p>
+
+    <fieldset class="picker">
+      <legend>Pick a real customer from the test set</legend>
+      <div id="picker"></div>
+    </fieldset>
+    <div id="scorecard"><!-- component: scorecard --></div>
+
+    <div class="pair wide-left">
+      <section class="card" aria-labelledby="edit-title">
+        <div class="card-head">
+          <h3 id="edit-title">Change their history</h3>
+          <button type="button" id="reset" hidden>Undo changes</button>
+        </div>
+        <p>Edit anything. The score above updates straight away.</p>
+        <label class="limit">Credit limit (NT$)
+          <input id="limit" type="number" min="10000" max="1000000" step="10000" inputmode="numeric">
+        </label>
+        <table class="history">
+          <thead><tr><th scope="col">Month</th><th scope="col">Repayment status</th>
+            <th scope="col">Balance</th><th scope="col">Paid</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+        <p class="small">September is the latest month. Amounts are in New Taiwan dollars, 2005.</p>
+      </section>
+      <section class="card" aria-labelledby="why-title">
+        <h3 id="why-title">Why this score?</h3>
+        <p>Points added to or taken off the risk, compared with a typical customer who paid.</p>
+        <ul class="reasons" id="reasons"></ul>
+      </section>
+    </div>
+
+    <section class="policy" aria-labelledby="policy-title">
+      <div class="policy-head">
+        <div>
+          <h2 id="policy-title">Every dot is a real customer. Where should the bank draw the line?</h2>
+          <p>Missing a defaulter costs more than checking on someone who would have paid. Say how
+            much more, and the model moves the line to where mistakes cost least.</p>
+        </div>
+        <div class="sliders">
+          <label>Cost of missing a defaulter <output id="missed-value"></output>
+            <input id="missed" type="range" min="1" max="20" step="0.5"></label>
+          <label>Cost of a false alarm <output id="alarm-value"></output>
+            <input id="alarm" type="range" min="0.5" max="5" step="0.5"></label>
+        </div>
+      </div>
+      <div id="crowd"><!-- component: crowd --></div>
+    </section>
+
+    <section aria-labelledby="trust-title">
+      <h2 id="trust-title">Can you trust the number?</h2>
+      <p class="lead">Accuracy is not enough for a credit decision. The probabilities have to be
+        right, the model has to beat simpler ones, and it has to work for every group of people.</p>
+      <div class="pair">
+        <div class="card">
+          <h3 id="calibration-title"></h3>
+          <p>The 6,000 test customers in ten equal groups, from safest to riskiest.</p>
+          <div class="chart" id="calibration"></div>
+        </div>
+        <div class="card">
+          <h3>Each step up had to earn its place</h3>
+          <p>ROC-AUC in 5-fold cross-validation. 0.5 is guessing, 1 is perfect.</p>
+          <div class="chart" id="models"></div>
+          <p class="aside">On the held-out test set, used once at the very end, the final model scored
+            <strong id="test-auc"></strong>. That is close to the cross-validated estimate, so it did
+            not overfit.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>It never sees sex, age, education or marital status</h3>
+        <p>Those columns are kept out of the model and used only to check it. In every group it catches
+          between <span id="caught-range"></span> of defaulters. False alarms are higher where more
+          people really do default. The
+          <a href="https://github.com/siddharth0444/credit-risk-scorer#fairness-audit">README</a>
+          explains that trade-off.</p>
+        <ul class="key"><li class="caught">Defaulters caught</li><li class="alarms">False alarms</li></ul>
+        <div class="chart" id="fairness"></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="built-title">
+      <h2 id="built-title">How it was built</h2>
+      <ol class="build">
+        <li><b>Clean</b>30,000 customers of a Taiwanese bank. Undocumented repayment codes decoded
+          from the balances.</li>
+        <li><b>Compare</b>Three kinds of model, 5-fold cross-validation, training data only.</li>
+        <li><b>Tune</b>Random search on log loss, so the probabilities stay honest.</li>
+        <li><b>Decide</b>The threshold comes from what mistakes cost, never from 0.5.</li>
+        <li><b>Check</b>One run on the test set, reasons for every score, a fairness audit.</li>
+        <li><b>Ship</b>Trained in Python with scikit-learn. All <span id="trees"></span> trees run
+          here in your browser, tested to give the same answers as Python.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <div>
+      <strong>Built by Siddharth Rajak</strong>
+      <nav aria-label="Contact"><a href="https://www.linkedin.com/in/siddharthrajak">LinkedIn</a>
+        <a href="https://github.com/siddharth0444/credit-risk-scorer">Code on GitHub</a></nav>
+    </div>
+    <p>A demo, not for real credit decisions. It predicts one month ahead from
+      <a href="https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients">public 2005
+      data</a> on one bank, and the costs are assumptions you can change. Reasons swap one group of
+      inputs at a time, so they can’t show every interaction between factors.</p>
+  </footer>
+</div>
+<div class="tip" id="tip" role="status" hidden></div>
+</body>
+</html>
