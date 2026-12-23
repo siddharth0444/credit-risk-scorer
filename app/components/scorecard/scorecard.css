@@ -127,6 +127,10 @@
   .odds-label { font-size: 15px; }
   .band { font-size: 17px; }
 }
+@container (max-width: 310px) {
+  .card-months { gap: 3px; }
+  .card-months li { font-size: 10px; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   .card { transition: none; }
 }
