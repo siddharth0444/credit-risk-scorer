@@ -21,7 +21,8 @@ jobs:
       - name: Lint
         run: ruff check src tests scripts app
       - name: Test
-        # Unit tests use synthetic data; app tests use the committed model.
+        # Unit tests use synthetic data; app and site tests use the committed model.
+        # Node (preinstalled on the runner) runs the site's model to compare it with Python.
         run: pytest
 
   docker:
@@ -40,3 +41,33 @@ jobs:
           docker logs app
           exit 1
 
+  site:
+    # The always-on version of the app: https://siddharth0444.github.io/credit-risk-scorer/
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Build
+        run: |
+          pip install -r requirements.txt
+          pip install -e .
+          python scripts/build_site.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
