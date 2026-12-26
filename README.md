@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-39%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-56%20passing-2EA043?style=flat-square&logo=pytest&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)
 
 **Predicts which credit card customers will miss next month's payment, explains each prediction, and turns it into a decision based on what each kind of mistake costs.**
@@ -22,15 +22,17 @@ Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what make
 
 | | Test set (6,000 customers, held out until the end) |
 |---|---|
-| **ROC-AUC** | **0.780** (cross-validated estimate: 0.786) |
+| **ROC-AUC** | **0.780**, 95% range 0.766 to 0.795 (cross-validated estimate: 0.786) |
 | **PR-AUC** | **0.558** (no-skill baseline: 0.221) |
 | **Calibration** | Predicted and observed default rates within ~2 points in every decile |
 | **Decision policy** | Flags 42% of customers and catches **72% of defaulters** |
-| **Business value** | **27% lower cost** than the best strategy without a model |
+| **Business value** | **27% lower cost** than the best strategy without a model, 95% range 23% to 31% |
 
 <p align="center">
   <img src="reports/figures/05_cost_curve.png" alt="Expected cost by decision threshold" width="80%" />
 </p>
+
+The ranges come from resampling the test customers 1,000 times. On the same resamples the model beats logistic regression by 0.024 to 0.041 ROC-AUC, so the gain is not luck. The [model card](MODEL_CARD.md) sums up the results, the intended use and the limits on one page.
 
 ## What makes this different from a typical credit-default project
 
@@ -39,7 +41,24 @@ Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what make
 3. **Demographics are excluded and then audited.** Sex, age, education and marital status are not model inputs. Including them improved ROC-AUC by only 0.002. They are kept solely to audit decisions (see below).
 4. **Every score comes with reasons**, in terms a credit officer would use ("latest repayment status raises the risk by 43 points").
 5. **The data's quirks are investigated.** Undocumented repayment codes (−2, 0) are decoded from the balances, a column-naming gap (`PAY_0`, `PAY_2`, ...) is fixed, and an inconsistency in how "1 month late" was recorded is documented.
-6. **Engineered, tested, reproducible.** One training command, 39 tests (including the app and the website), CI, pinned dependencies, and a test set used exactly once.
+6. **Engineered, tested, reproducible.** One training command, 56 tests (including the app and the website), CI, pinned dependencies, and a test set used exactly once.
+
+## What if the costs are wrong?
+
+The 27% saving assumes that missing a defaulter costs 5 times as much as a false alarm. That is a guess, so the policy is tested against other ratios. Savings are against the best rule without a model, on the test set:
+
+| A missed defaulter costs | Best line | Saving with that line | Saving if the line stays at 17% |
+|---|---|---|---|
+| 3× a false alarm | 26% | 39% | 33% |
+| **5× (assumed)** | **17%** | **27%** | **27%** |
+| 8× | 12% | 16% | 3% |
+| 10× | 9% | 11% | **−12%** |
+| 20× | 5% | 1% | −91% |
+
+- **The line has to move with the costs.** If a miss really costs 10 times as much, keeping the 17% line is worse than flagging everyone.
+- **The model is worth less when misses are very expensive.** At 20×, flagging everyone is almost as good, and a simple rule would do.
+
+The full table is in [`reports/tables/cost_sensitivity.csv`](reports/tables/cost_sensitivity.csv).
 
 ## Model development
 
@@ -62,6 +81,7 @@ Built on 30,000 real customers of a Taiwanese bank. The emphasis is on what make
 
 - **Global:** grouped permutation importance shows that the latest repayment status matters most, followed by earlier repayment history.
 - **Per customer:** each group of inputs is replaced by the profile of a typical customer who paid, and the change in predicted risk is that factor's contribution. It's simple, model-agnostic and easy to verify; it can't capture every interaction between factors.
+- **What would change the decision:** the app also names the factor that comes closest to changing the outcome, and the risk it would lead to.
 
 ## Fairness audit
 
@@ -88,7 +108,7 @@ streamlit run app/streamlit_app.py
 python scripts/build_site.py && python -m http.server -d _site 8000   # http://localhost:8000
 ```
 
-- **Score a customer.** Pick a real test-set customer and see the risk, the decision and where they sit among 6,000 others. Edit any month and the score updates. The card's engraving is drawn from their six months of repayments: a late month tears its part of the pattern.
+- **Score a customer.** Pick a real test-set customer and see the risk, the decision and where they sit among 6,000 others. Edit any month and the score updates. On the website, **Copy link** shares that exact customer, edits and costs. The card's engraving is drawn from their six months of repayments: a late month tears its part of the pattern.
 - **Move the decision line.** Every test customer is a dot, sorted by predicted risk. Change what each mistake costs and the line moves to the cheapest threshold. Point anywhere on the chart to see what a different line would do.
 - **Check the evidence.** Calibration, the model comparison and the fairness audit, on the same page.
 
@@ -134,6 +154,7 @@ src/credit_risk/
   evaluation.py    metrics, calibration, cost-based threshold
   explain.py       grouped permutation importance, reason codes
   fairness.py      per-group audit
+  score.py         scores a CSV of customers: python -m credit_risk.score
   train.py         end-to-end pipeline: python -m credit_risk.train
 app/
   streamlit_app.py page layout and data
@@ -143,7 +164,7 @@ site/              the website: page, charts and the model in JavaScript
 notebooks/         01 data understanding · 02 model evaluation · 03 explainability & fairness
 models/            trained model + metadata (hyperparameters, metrics, threshold, versions)
 reports/           figures and result tables
-tests/             39 tests: data, features, metrics, explanations, fairness, pipeline, app, website
+tests/             56 tests: data, features, metrics, explanations, fairness, pipeline, app, website
 ```
 
 ## Run it yourself
@@ -156,9 +177,17 @@ pip install -r requirements-dev.txt && pip install -e .
 
 python scripts/download_data.py      # 30,000 rows from UCI, no account needed
 python -m credit_risk.train          # ~1.5 minutes; writes models/ and reports/tables/
-pytest                               # 39 tests
+pytest                               # 56 tests
 streamlit run app/streamlit_app.py
 ```
+
+### Score your own file
+
+```bash
+python -m credit_risk.score reports/tables/example_customers.csv --out scored.csv
+```
+
+This works from the committed model, so no download or training is needed. The file needs the 19 input columns, and the result has each customer's probability, risk band, decision and main reason. Add `--cost-missed 10` to move the line for different costs. Files with missing columns or impossible values are refused with a message that says why.
 
 ### With Docker
 
