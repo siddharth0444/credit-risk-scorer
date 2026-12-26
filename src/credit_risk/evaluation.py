@@ -113,3 +113,35 @@ def risk_band(p: float) -> str:
         if p < upper:
             return label
     return config.RISK_BANDS[-1][1]
+
+
+# --- How sure are we? --------------------------------------------------------
+
+def bootstrap_intervals(y: np.ndarray, p: np.ndarray, p_benchmark: np.ndarray, threshold: float,
+                        repeats: int = 1000, level: float = 0.95,
+                        seed: int = config.SEED) -> pd.DataFrame:
+    """Ranges for the test results, from resampling the test customers with replacement.
+
+    Both models are scored on the same resampled customers, so the gain over the benchmark
+    is a paired comparison. The ranges cover which customers happened to be in the test set.
+    They don't cover retraining the model or a change in the population.
+    """
+    y, p, p_benchmark = np.asarray(y), np.asarray(p), np.asarray(p_benchmark)
+
+    def results(rows) -> dict[str, float]:
+        yi, pi = y[rows], p[rows]
+        decision = decision_summary(yi, pi, threshold)
+        auc = roc_auc_score(yi, pi)
+        return {
+            "roc_auc": auc,
+            "pr_auc": average_precision_score(yi, pi),
+            "roc_auc_gain": auc - roc_auc_score(yi, p_benchmark[rows]),
+            "recall": decision["recall"],
+            "saving": 1 - decision["cost_per_customer"] / min(no_model_cost(yi).values()),
+        }
+
+    rng = np.random.default_rng(seed)
+    draws = pd.DataFrame([results(rng.integers(0, len(y), len(y))) for _ in range(repeats)])
+    tail = (1 - level) / 2
+    return pd.DataFrame({"estimate": results(np.arange(len(y))), "low": draws.quantile(tail),
+                         "high": draws.quantile(1 - tail)}).rename_axis("result")

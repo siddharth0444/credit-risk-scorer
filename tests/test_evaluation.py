@@ -3,6 +3,7 @@ import pytest
 
 from credit_risk.evaluation import (
     best_threshold,
+    bootstrap_intervals,
     calibration_table,
     decision_summary,
     no_model_cost,
@@ -46,3 +47,28 @@ def test_calibration_table_recovers_rates():
                                      (0.8, "Very high"), (1.0, "Very high")])
 def test_risk_bands(p, band):
     assert risk_band(p) == band
+
+
+def scored_customers(n: int, seed: int = 3):
+    """Outcomes, calibrated probabilities, and a benchmark that only guesses."""
+    rng = np.random.default_rng(seed)
+    p = rng.beta(1, 3, n)
+    return rng.binomial(1, p), p, rng.uniform(0, 1, n)
+
+
+def test_bootstrap_intervals_surround_the_estimates():
+    table = bootstrap_intervals(*scored_customers(2000), threshold=0.17, repeats=200)
+    assert (table["low"] < table["estimate"]).all() and (table["estimate"] < table["high"]).all()
+    assert table.loc["roc_auc_gain", "low"] > 0  # clearly better than guessing
+
+
+def test_bootstrap_intervals_narrow_with_more_customers():
+    small, large = (bootstrap_intervals(*scored_customers(n), threshold=0.17, repeats=200)
+                    for n in (500, 8000))
+    assert ((large["high"] - large["low"]) < (small["high"] - small["low"])).all()
+
+
+def test_no_gain_when_the_benchmark_is_the_same_model():
+    y, p, _ = scored_customers(500)
+    gain = bootstrap_intervals(y, p, p, threshold=0.17, repeats=50).loc["roc_auc_gain"]
+    assert (gain == 0).all()
