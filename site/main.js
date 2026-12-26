@@ -4,6 +4,7 @@ import drawScorecard from "./scorecard.js";
 import drawCrowd from "./crowd.js";
 import { decisiveFactor, policy, reasonCodes, riskBand } from "./model.js";
 import * as charts from "./charts.js";
+import { pack, unpack } from "./share.js";
 
 const $ = (id) => document.getElementById(id);
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -86,7 +87,7 @@ function start(data) {
 
   data.examples.forEach((example) => {
     const label = document.createElement("label"), radio = document.createElement("input");
-    Object.assign(radio, { type: "radio", name: "customer", checked: example === state.example });
+    Object.assign(radio, { type: "radio", name: "customer", value: example.id });
     radio.addEventListener("change", () => load(example));
     label.append(radio, describe(example.values, data.months));
     $("picker").append(label);
@@ -142,9 +143,12 @@ function start(data) {
     drawCrowd({ parentElement: crowd, data: { ...state.rules, people } });
   }
 
-  function load(example) {
+  function load(example, values = example.values) {
     state.example = example;
-    state.values = [...example.values];
+    state.values = [...values];
+    for (const radio of $("picker").querySelectorAll("input")) {
+      radio.checked = radio.value === String(example.id);
+    }
     for (const node of inputs) node.value = state.values[node.dataset.index];
     showScore();
   }
@@ -158,14 +162,33 @@ function start(data) {
     });
   }
   $("reset").addEventListener("click", () => { load(state.example); $("limit").focus(); });
-  $("missed").value = data.costs.missed;
-  $("alarm").value = data.costs.alarm;
+  $("share").addEventListener("click", async () => {
+    const link = new URL(pack({ id: state.example.id, values: state.values,
+      original: state.example.values, missed: Number($("missed").value),
+      alarm: Number($("alarm").value) }), location.href).href;
+    try {
+      await navigator.clipboard.writeText(link);
+      $("share").textContent = "Link copied";
+    } catch {  // no permission: put the link where it can be copied by hand
+      history.replaceState(null, "", link);
+      $("share").textContent = "Link is in the address bar";
+    }
+    setTimeout(() => { $("share").textContent = "Copy link"; }, 2500);
+  });
   for (const id of ["missed", "alarm"]) {
     $(id).addEventListener("input", () => { showPolicy(); showScore(); });
   }
 
-  showPolicy();
-  load(state.example);
+  // Start from a shared link if there is one, now or when one is pasted into this tab.
+  function restore() {
+    const shared = unpack(location.hash, data);
+    $("missed").value = shared?.missed ?? data.costs.missed;
+    $("alarm").value = shared?.alarm ?? data.costs.alarm;
+    showPolicy();
+    load(shared?.example ?? state.example, shared?.values);
+  }
+  addEventListener("hashchange", restore);
+  restore();
 
   // --- Evidence ---
   const ninth = data.calibration[8], caught = data.fairness.map((r) => r.caught);

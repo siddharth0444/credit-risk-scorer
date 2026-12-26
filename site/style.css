@@ -64,7 +64,8 @@ h3 { font-size: 21px; font-weight: 680; line-height: 1.25; letter-spacing: -0.01
 .card > .aside { font-size: 17px; margin-top: 18px; }
 .aside strong { color: var(--ink); }
 .card-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
-#reset { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: none;
+.actions { display: flex; gap: 16px; }
+.actions button { font: inherit; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--ink); background: none;
   border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 4px;
   cursor: pointer; }
 

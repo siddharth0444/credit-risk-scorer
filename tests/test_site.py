@@ -123,3 +123,37 @@ def test_decisive_factors_match_python(browser):
             assert got["probability"] == pytest.approx(expected["probability"], abs=1e-12)
     # Both answers were tested.
     assert {got["changes"] for got in js["decisive"] if got} == {True, False}
+
+
+SHARE_SCRIPT = """
+import { readFileSync } from "node:fs";
+const [folder] = process.argv.slice(1);
+const { pack, unpack } = await import(`file://${folder}/share.mjs`);
+const data = JSON.parse(readFileSync(`${folder}/data.json`));
+const { id, values: original } = data.examples[1];
+const edited = [...original];
+edited[0] = 250000; edited[1] = 2; edited[7] = -1500;
+const link = (values) => pack({ id, values, original, missed: 12.5, alarm: 0.5 });
+const good = link(edited);
+const swap = (i, v) => link(edited.map((old, j) => (j === i ? v : old)));
+const bad = ["", "#", "#top", "#customer=0&costs=5,1", `#customer=${id}`,
+  `#customer=${id}&costs=5`, `#customer=${id}&costs=,1`, `#customer=${id}&costs=99,1`,
+  `${good},1`, good.replace("250000", "x"), swap(0, 0), swap(1, 9), swap(13, -1)];
+console.log(JSON.stringify({ id, original, edited, plain: link(original),
+  unedited: unpack(link(original), data), shared: unpack(good, data),
+  refused: bad.map((hash) => unpack(hash, data)) }));
+"""
+
+
+def test_shared_links_bring_back_the_same_customer_and_refuse_bad_ones(tmp_path):
+    folder = build_site.build(tmp_path)
+    shutil.copy(folder / "share.js", folder / "share.mjs")
+    run = subprocess.run(["node", "--input-type=module", "-e", SHARE_SCRIPT, str(folder)],
+                         capture_output=True, text=True, check=True)
+    js = json.loads(run.stdout)
+    assert "history" not in js["plain"]  # an unedited customer keeps the link short
+    for got, values in [(js["unedited"], js["original"]), (js["shared"], js["edited"])]:
+        assert got["example"]["id"] == js["id"]
+        assert got["values"] == values
+        assert (got["missed"], got["alarm"]) == (12.5, 0.5)
+    assert js["refused"] == [None] * len(js["refused"])
