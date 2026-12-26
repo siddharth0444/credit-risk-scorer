@@ -145,3 +145,28 @@ def bootstrap_intervals(y: np.ndarray, p: np.ndarray, p_benchmark: np.ndarray, t
     tail = (1 - level) / 2
     return pd.DataFrame({"estimate": results(np.arange(len(y))), "low": draws.quantile(tail),
                          "high": draws.quantile(1 - tail)}).rename_axis("result")
+
+
+# --- What if the assumed costs are wrong? ------------------------------------
+
+def cost_sensitivity(y_train: np.ndarray, p_train: np.ndarray, y_test: np.ndarray,
+                     p_test: np.ndarray, fixed_threshold: float,
+                     ratios: tuple[int, ...] = config.COST_RATIOS) -> pd.DataFrame:
+    """Test-set saving over the best rule without a model, for a range of true cost ratios.
+
+    `saving` moves the threshold to suit each ratio (chosen on training predictions, as
+    always). `saving_fixed` keeps `fixed_threshold`, which shows what it costs to leave the
+    policy alone when the real costs turn out to be different. Negative means worse than
+    having no model.
+    """
+    rows = []
+    for ratio in ratios:
+        costs = {"cost_missed": float(ratio), "cost_false_alarm": 1.0}
+        threshold = best_threshold(y_train, p_train, **costs)
+        no_model = min(no_model_cost(y_test, **costs).values())
+        saving, saving_fixed = (
+            1 - decision_summary(y_test, p_test, t, **costs)["cost_per_customer"] / no_model
+            for t in (threshold, fixed_threshold))
+        rows.append({"cost_ratio": ratio, "threshold": threshold, "saving": saving,
+                     "saving_fixed": saving_fixed})
+    return pd.DataFrame(rows).set_index("cost_ratio")

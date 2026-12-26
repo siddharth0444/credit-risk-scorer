@@ -5,6 +5,7 @@ from credit_risk.evaluation import (
     best_threshold,
     bootstrap_intervals,
     calibration_table,
+    cost_sensitivity,
     decision_summary,
     no_model_cost,
     risk_band,
@@ -72,3 +73,12 @@ def test_no_gain_when_the_benchmark_is_the_same_model():
     y, p, _ = scored_customers(500)
     gain = bootstrap_intervals(y, p, p, threshold=0.17, repeats=50).loc["roc_auc_gain"]
     assert (gain == 0).all()
+
+
+def test_cost_sensitivity_lowers_the_line_as_misses_get_dearer():
+    y, p, _ = scored_customers(20_000)
+    table = cost_sensitivity(y, p, y, p, fixed_threshold=best_threshold(y, p))
+    assert table["threshold"].is_monotonic_decreasing
+    # Chosen and scored on the same customers here, so adapting can never lose.
+    assert (table["saving"] >= table["saving_fixed"]).all()
+    assert table.loc[5, "saving"] == table.loc[5, "saving_fixed"]

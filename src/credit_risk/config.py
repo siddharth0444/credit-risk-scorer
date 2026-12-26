@@ -54,6 +54,8 @@ CV_FOLDS = 5
 # 5:1 is an illustrative assumption; the app lets users change it.
 COST_MISSED_DEFAULT = 5.0
 COST_FALSE_ALARM = 1.0
+# Other ratios to test the policy against, since 5:1 is only an assumption.
+COST_RATIOS = (2, 3, 4, 5, 6, 8, 10, 15, 20)
 
 # Risk bands shown to users, by predicted probability of default.
 RISK_BANDS = [(0.10, "Low"), (0.30, "Medium"), (0.50, "High"), (1.01, "Very high")]
