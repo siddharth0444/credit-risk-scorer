@@ -2,7 +2,7 @@
 
 import drawScorecard from "./scorecard.js";
 import drawCrowd from "./crowd.js";
-import { policy, reasonCodes, riskBand } from "./model.js";
+import { decisiveFactor, policy, reasonCodes, riskBand } from "./model.js";
 import * as charts from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,20 @@ function describe(values, months) {
   const late = months.filter((_, i) => values[i + 1] >= 1);
   if (!late.length) return "Never late";
   return late[0] === months[0] ? "Late right now" : `Late in ${late[0]}`;
+}
+
+function change(decisive, threshold) {
+  if (!decisive) return "No single factor would.";
+  const { factor, probability, changes } = decisive;
+  // A decimal where rounding would make the risk look equal to the line.
+  const tie = percent(probability) === percent(threshold);
+  const risk = tie ? `${(probability * 100).toFixed(1)}%` : percent(probability);
+  const above = probability >= threshold;
+  return changes
+    ? `If “${factor}” were typical, the risk would be ${risk} and they would ${above ? "" : "not "}`
+      + "be flagged."
+    : `No single factor would. The closest is “${factor}”: if it were typical, the risk would still `
+      + `be ${risk}, ${above ? "above" : "below"} the ${percent(threshold)} line.`;
 }
 
 function start(data) {
@@ -98,6 +112,7 @@ function start(data) {
       histogram: data.histogram,
     } });
     showReasons(reasons);
+    $("decisive").textContent = change(decisiveFactor({ probability, reasons }, threshold), threshold);
   }
 
   function showReasons(reasons) {

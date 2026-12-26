@@ -26,12 +26,13 @@ COSTS = [(5.0, 1.0), (1.0, 5.0), (20.0, 0.5), (12.0, 1.0), (1.0, 1.0)]
 SCRIPT = """
 import { readFileSync } from "node:fs";
 const [folder, input] = process.argv.slice(1);
-const { predict, reasonCodes, riskBand, policy } = await import(`file://${folder}/model.mjs`);
+const { decisiveFactor, predict, reasonCodes, riskBand, policy } = await import(`file://${folder}/model.mjs`);
 const data = JSON.parse(readFileSync(`${folder}/data.json`));
 const { customers, costs } = JSON.parse(readFileSync(input));
 console.log(JSON.stringify({
   probabilities: customers.map((c) => predict(data.model, c)),
   reasons: customers.slice(0, 40).map((c) => reasonCodes(data, c).reasons),
+  decisive: customers.slice(0, 40).map((c) => decisiveFactor(reasonCodes(data, c), 0.17)),
   bands: customers.map((c) => riskBand(data.bands, predict(data.model, c))),
   policies: costs.map(([missed, alarm]) => policy(data.outcomes, missed, alarm)),
 }));
@@ -107,3 +108,18 @@ def test_policy_matches_python(browser):
         assert js["flag_everyone"] == pytest.approx(no_model["flag_everyone"])
         assert js["saving"] == pytest.approx(
             1 - expected["cost_per_customer"] / min(no_model.values()))
+
+
+def test_decisive_factors_match_python(browser):
+    customers, js = browser
+    model = train.load_model()
+    reference = pd.Series(train.load_metadata()["reference_profile"])[config.BEHAVIOUR]
+    for i, got in enumerate(js["decisive"]):
+        reasons = explain.reason_codes(model, customers.iloc[[i]], reference)
+        expected = explain.decisive_factor(reasons, 0.17)
+        assert (got is None) == (expected is None)
+        if got:
+            assert (got["factor"], got["changes"]) == (expected["factor"], expected["changes"])
+            assert got["probability"] == pytest.approx(expected["probability"], abs=1e-12)
+    # Both answers were tested.
+    assert {got["changes"] for got in js["decisive"] if got} == {True, False}

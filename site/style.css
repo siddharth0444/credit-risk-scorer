@@ -103,6 +103,8 @@ h3 { font-size: 21px; font-weight: 680; line-height: 1.25; letter-spacing: -0.01
   transform-origin: left; }
 .reasons .down { right: calc(100% - var(--zero)); background: var(--blue);
   border-radius: 4px 0 0 4px; transform-origin: right; }
+.card h4 { font-size: 16px; font-weight: 680; margin: 26px 0 0; }
+.card h4 + p { font-size: 15px; color: var(--ink-soft); margin-top: 4px; }
 @keyframes grow { from { transform: scaleX(0); } }
 
 /* --- The policy section: a full-width dark band --- */

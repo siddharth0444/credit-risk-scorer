@@ -54,6 +54,15 @@ export function reasonCodes(data, customer) {
   return { probability, reasons };
 }
 
+// The factor that comes closest to changing the decision if it were typical, or null.
+export function decisiveFactor({ probability, reasons }, threshold) {
+  const flagged = probability >= threshold, sign = flagged ? 1 : -1;
+  const best = reasons.reduce((a, b) => (sign * b.contribution > sign * a.contribution ? b : a));
+  if (sign * best.contribution <= 0) return null;
+  const typical = probability - best.contribution;
+  return { factor: best.factor, probability: typical, changes: (typical >= threshold) !== flagged };
+}
+
 export function riskBand(bands, probability) {
   return (bands.find(([upper]) => probability < upper) ?? bands.at(-1))[1];
 }

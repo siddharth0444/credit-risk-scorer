@@ -98,6 +98,21 @@ def describe(row: pd.Series) -> str:
     return "Late right now" if late[0] == config.MONTHS[0] else f"Late in {late[0]}"
 
 
+def change(decisive: dict | None, line: float) -> str:
+    """What it would take to change the decision, in a sentence."""
+    if not decisive:
+        return "No single factor would."
+    factor, risk = decisive["factor"], decisive["probability"]
+    # A decimal where rounding would make the risk look equal to the line.
+    shown = f"{risk:.1%}" if f"{risk:.0%}" == f"{line:.0%}" else f"{risk:.0%}"
+    if decisive["changes"]:
+        return (f"If “{factor}” were typical, the risk would be {shown} and they would "
+                f"{'' if risk >= line else 'not '}be flagged.")
+    return (f"No single factor would. The closest is “{factor}”: if it were typical, the risk "
+            f"would still be {shown}, {'above' if risk >= line else 'below'} the "
+            f"{line:.0%} line.")
+
+
 def section(title: str, text: str = "", level: int = 2) -> None:
     body = f"<p>{text}</p>" if text else ""
     st.html(f'<div class="section"><h{level}>{title}</h{level}>{body}</div>')
@@ -175,6 +190,7 @@ with verdict_slot:
         "histogram": np.histogram(test["probability"], HISTOGRAM_BINS, (0, 0.9))[0].tolist(),
     })
 
+line = rules["threshold"]
 with why_side, st.container(key="why"):
     section("Why this score?", "Points added to or taken off the risk, compared with a typical "
             "customer who paid.", 3)
@@ -190,6 +206,8 @@ with why_side, st.container(key="why"):
                  f'<div class="fill {side}" style="width:{abs(value) / span * 100:.1f}%"></div>'
                  f"</div></li>")
     st.html(f'<ul class="reasons" style="--zero:{zero:.1f}%">{bars}</ul>')
+    st.html('<div class="section"><h4>What would change the decision?</h4>'
+            f"<p>{change(explain.decisive_factor(reasons, line), line)}</p></div>")
 
 # --- The policy on the whole test set ------------------------------------------
 with st.container(key="policy"):

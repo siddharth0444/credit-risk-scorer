@@ -42,6 +42,8 @@
 .section p { font-size: 17px; line-height: 1.55; color: var(--ink-soft); max-width: 40em;
   margin: 10px 0 0; }
 .section h3 + p { font-size: 15px; margin-top: 6px; }
+.section h4 { font-size: 16px; font-weight: 680; margin: 10px 0 0; padding: 0; }
+.section h4 + p { font-size: 15px; margin-top: 4px; }
 
 /* The customer picker */
 .st-key-customer [role="radio"] { min-height: 42px; padding-inline: 18px; background: #fff; }
