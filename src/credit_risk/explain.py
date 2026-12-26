@@ -77,3 +77,12 @@ def decisive_factor(reasons: pd.DataFrame, threshold: float) -> dict | None:
     probability = float(p - row["contribution"])
     return {"factor": row["factor"], "probability": probability,
             "changes": bool((probability >= threshold) != flagged)}
+
+
+def contributions(model, X: pd.DataFrame, reference: pd.Series,
+                  groups: dict[str, list[str]] = config.FEATURE_GROUPS) -> pd.DataFrame:
+    """Reason codes for many customers at once: one row per customer, one column per factor."""
+    X = X.astype(float)
+    p = model.predict_proba(X)[:, 1]
+    return pd.DataFrame({name: p - model.predict_proba(X.assign(**reference[cols]))[:, 1]
+                         for name, cols in groups.items()}, index=X.index)

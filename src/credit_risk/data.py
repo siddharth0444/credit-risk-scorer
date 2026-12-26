@@ -45,6 +45,19 @@ def validate(df: pd.DataFrame) -> None:
         raise ValueError("Duplicate customer IDs.")
     if not df[config.TARGET].isin([0, 1]).all():
         raise ValueError("Target must be 0 or 1.")
+    validate_inputs(df)
+
+
+def validate_inputs(df: pd.DataFrame) -> None:
+    """Raise ValueError if the model's own inputs can't be trusted. Needs no outcome column."""
+    missing = [c for c in config.BEHAVIOUR if c not in df]
+    if missing:
+        raise ValueError(f"Missing columns: {missing}")
+    if df.empty:
+        raise ValueError("No customers.")
+    text = [c for c in config.BEHAVIOUR if not pd.api.types.is_numeric_dtype(df[c])]
+    if text:
+        raise ValueError(f"Columns with values that are not numbers: {text}")
     if df[config.BEHAVIOUR].isna().any().any():
         raise ValueError("Missing values in behaviour columns.")
     if (df["LIMIT_BAL"] <= 0).any():
