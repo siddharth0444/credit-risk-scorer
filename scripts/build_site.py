@@ -60,6 +60,7 @@ def export_data() -> dict:
     meta = train.load_metadata()
     preds = pd.read_csv(config.TABLES_DIR / "predictions.csv")
     examples = pd.read_csv(config.TABLES_DIR / "example_customers.csv")
+    intervals = pd.read_csv(config.TABLES_DIR / "test_intervals.csv", index_col="result")
     oof, test = (preds[preds["split"] == s] for s in ("train_oof", "test"))
     y, p = test[config.TARGET], test["probability"]
     assert features.feature_names()[: len(config.BEHAVIOUR)] == config.BEHAVIOUR
@@ -81,6 +82,7 @@ def export_data() -> dict:
         "calibration": evaluation.calibration_table(y, p).round(4).to_dict("records"),
         "models": [{"name": k, "auc": v["roc_auc"]} for k, v in meta["cv_scores"].items()],
         "test_auc": meta["test_scores"]["Gradient boosting (tuned)"]["roc_auc"],
+        "ranges": intervals[["low", "high"]].T.to_dict("list"),
         "fairness": fairness(),
     }
 

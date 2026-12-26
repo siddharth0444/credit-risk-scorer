@@ -157,6 +157,9 @@ function start(data) {
   $("calibration-title").textContent =
     `When it says ${percent(ninth.predicted)}, about ${percent(ninth.observed)} default`;
   $("test-auc").textContent = data.test_auc.toFixed(3);
+  const [aucLow, aucHigh] = data.ranges.roc_auc, [savingLow, savingHigh] = data.ranges.saving;
+  $("auc-range").textContent = `${aucLow.toFixed(3)} to ${aucHigh.toFixed(3)}`;
+  $("saving-range").textContent = `${percent(savingLow)} to ${percent(savingHigh)}`;
   $("caught-range").textContent =
     `${percent(Math.min(...caught))} and ${percent(Math.max(...caught))}`;
   $("trees").textContent = data.model.roots.length;

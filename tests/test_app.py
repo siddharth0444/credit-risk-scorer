@@ -61,3 +61,9 @@ def test_raising_cost_of_missed_default_lowers_the_line_everywhere():
     at.slider(key="cost_missed").set_value(20.0).run()
     assert shown(at, "crowd")["threshold"] < before
     assert shown(at, "scorecard")["threshold"] == shown(at, "crowd")["threshold"]
+
+
+def test_the_evidence_shows_the_saved_ranges():
+    auc = pd.read_csv(config.TABLES_DIR / "test_intervals.csv", index_col="result").loc["roc_auc"]
+    at = run_app()
+    assert any(f"{auc['low']:.3f} to {auc['high']:.3f}" in c.value for c in at.caption)

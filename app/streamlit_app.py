@@ -49,10 +49,11 @@ def load_artifacts():
     meta = train.load_metadata()
     preds = pd.read_csv(config.TABLES_DIR / "predictions.csv")
     examples = pd.read_csv(config.TABLES_DIR / "example_customers.csv")
-    return train.load_model(), meta, preds, examples
+    intervals = pd.read_csv(config.TABLES_DIR / "test_intervals.csv", index_col="result")
+    return train.load_model(), meta, preds, examples, intervals
 
 
-model, meta, preds, examples = load_artifacts()
+model, meta, preds, examples, intervals = load_artifacts()
 reference = pd.Series(meta["reference_profile"])[config.BEHAVIOUR]
 test = preds[preds["split"] == "test"]
 
@@ -264,6 +265,10 @@ with right, st.container(key="comparison"):
     st.html(f'<div class="section"><p>On the held-out test set, used once at the very end, the '
             f'final model scored <strong style="color:{INK}">{final["roc_auc"]:.3f}</strong>. '
             f"That is close to the cross-validated estimate, so it did not overfit.</p></div>")
+    auc, saving = intervals.loc["roc_auc"], intervals.loc["saving"]
+    st.caption(f"Resampling the test customers 1,000 times gives a 95% range of "
+               f"{auc['low']:.3f} to {auc['high']:.3f} for that score, and {saving['low']:.0%} to "
+               f"{saving['high']:.0%} for the saving at the default costs.")
 
 with st.container(key="fairness"):
     rates = pd.concat([
