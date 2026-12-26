@@ -7,7 +7,7 @@
 3. Tune gradient boosting by random search (log loss).
 4. Choose the decision threshold on out-of-fold training predictions.
 5. Fit the final model on all training data.
-6. Evaluate once on the test set: metrics, decisions, explanations, fairness.
+6. Evaluate once on the test set: metrics with ranges, decisions, explanations, fairness.
 7. Save the model, metadata and result tables.
 """
 
@@ -37,7 +37,8 @@ class TrainingResult:
 
 
 def run(df: pd.DataFrame, n_iter: int = 30, cv_folds: int = config.CV_FOLDS,
-        importance_repeats: int = 10, log=print) -> TrainingResult:
+        importance_repeats: int = 10, bootstrap_repeats: int = 1000,
+        log=print) -> TrainingResult:
     train, test = data.split(df)
     X_train, y_train = train[config.BEHAVIOUR], train[config.TARGET]
     X_test, y_test = test[config.BEHAVIOUR], test[config.TARGET]
@@ -75,6 +76,9 @@ def run(df: pd.DataFrame, n_iter: int = 30, cv_folds: int = config.CV_FOLDS,
 
     importance = explain.grouped_permutation_importance(final, X_test, y_test,
                                                         n_repeats=importance_repeats)
+    intervals = evaluation.bootstrap_intervals(y_test, p_test, p_test_lr, threshold,
+                                               repeats=bootstrap_repeats)
+    sensitivity = evaluation.cost_sensitivity(y_train, oof_p, y_test, p_test, threshold)
     audits = {label: fairness.group_report(y_test, p_test, test[col], threshold)
               for label, col in AUDIT_COLUMNS.items()}
     reference = explain.reference_profile(X_train, y_train)
@@ -118,6 +122,8 @@ def run(df: pd.DataFrame, n_iter: int = 30, cv_folds: int = config.CV_FOLDS,
         "cv_comparison": comparison,
         "tuning_top10": models.search_results(search),
         "test_scores": test_scores,
+        "test_intervals": intervals,
+        "cost_sensitivity": sensitivity,
         "importance": importance,
         "predictions": predictions,
         "example_customers": examples,
