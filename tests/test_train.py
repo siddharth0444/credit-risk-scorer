@@ -45,3 +45,14 @@ def test_committed_tables_follow_from_the_committed_predictions():
     for name, table in fresh.items():
         saved = pd.read_csv(config.TABLES_DIR / f"{name}.csv", index_col=0)
         pd.testing.assert_frame_equal(saved, table)
+
+
+@pytest.mark.skipif(not config.MODEL_PATH.exists(), reason="trained model not present")
+def test_the_model_card_quotes_the_saved_results():
+    card = (config.PROJECT_ROOT / "MODEL_CARD.md").read_text("utf-8")
+    table = pd.read_csv(config.TABLES_DIR / "test_intervals.csv", index_col="result")
+    for name, digits in [("roc_auc", ".3f"), ("pr_auc", ".3f"), ("roc_auc_gain", ".3f"),
+                         ("recall", ".0%"), ("saving", ".0%")]:
+        row = table.loc[name]
+        estimate, low, high = (f"{row[c]:{digits}}" for c in ("estimate", "low", "high"))
+        assert f"| {estimate} | {low} to {high} |" in card
