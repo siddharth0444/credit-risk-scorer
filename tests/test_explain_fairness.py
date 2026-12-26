@@ -3,7 +3,12 @@ import pandas as pd
 import pytest
 
 from credit_risk import config
-from credit_risk.explain import grouped_permutation_importance, reason_codes, reference_profile
+from credit_risk.explain import (
+    decisive_factor,
+    grouped_permutation_importance,
+    reason_codes,
+    reference_profile,
+)
 from credit_risk.fairness import group_report, largest_gaps
 
 
@@ -87,3 +92,27 @@ def test_small_groups_are_skipped():
     rep = group_report(np.array([0, 1]), np.array([0.2, 0.7]), pd.Series(["A", "B"]),
                        threshold=0.5, min_size=2)
     assert rep.empty
+
+
+def test_decisive_factor_is_the_one_that_flips_the_decision():
+    X, y = customers()
+    reference = reference_profile(X, y)
+    reasons = reason_codes(LatenessOnlyModel(), X.iloc[[0]].assign(PAY_1=3), reference)
+    typical = 0.1 + 0.2 * reference["PAY_1"]
+    decisive = decisive_factor(reasons, threshold=0.5)  # flagged at 0.7
+    assert decisive["factor"] == "Latest repayment status (Sep)"
+    assert decisive["probability"] == pytest.approx(typical)
+    assert decisive["changes"]
+    # With the line below even a typical customer's risk, it comes closest but isn't enough.
+    assert not decisive_factor(reasons, threshold=typical / 2)["changes"]
+
+
+def test_decisive_factor_moves_the_risk_towards_the_line():
+    reasons = pd.DataFrame({"factor": ["A", "B"], "contribution": [-0.2, 0.05],
+                            "probability": 0.1})
+    raised = {"factor": "A", "probability": pytest.approx(0.3)}
+    assert decisive_factor(reasons, 0.25) == {**raised, "changes": True}
+    assert decisive_factor(reasons, 0.5) == {**raised, "changes": False}
+    # Flagged: only B can lower the risk, although A matters more.
+    assert decisive_factor(reasons, 0.08)["factor"] == "B"
+    assert decisive_factor(reasons.assign(contribution=[-0.2, 0.0]), 0.08) is None

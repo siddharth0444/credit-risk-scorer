@@ -59,3 +59,21 @@ def reason_codes(model, customer: pd.DataFrame, reference: pd.Series,
     out = pd.DataFrame({"factor": list(groups), "contribution": p - np.array(p_typical)})
     return out.reindex(out["contribution"].abs().sort_values(ascending=False).index) \
               .reset_index(drop=True).assign(probability=p)
+
+
+def decisive_factor(reasons: pd.DataFrame, threshold: float) -> dict | None:
+    """The factor that comes closest to changing the decision if it were typical.
+
+    `reasons` comes from `reason_codes`, which already re-scored the customer with each
+    factor set to typical. The result says which risk that leads to and whether it `changes`
+    the decision. None means no factor moves the risk towards the line at all.
+    """
+    p = reasons["probability"].iloc[0]
+    flagged = p >= threshold
+    contribution = reasons["contribution"]
+    row = reasons.loc[contribution.idxmax() if flagged else contribution.idxmin()]
+    if row["contribution"] == 0 or (row["contribution"] > 0) != flagged:
+        return None
+    probability = float(p - row["contribution"])
+    return {"factor": row["factor"], "probability": probability,
+            "changes": bool((probability >= threshold) != flagged)}
